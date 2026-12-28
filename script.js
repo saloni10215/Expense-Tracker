@@ -1,6 +1,9 @@
+
 let expenses = [];
 let totalAmount = 0;
+let editingId = null;
 
+// Get HTML elements
 const expenseName = document.getElementById("expenseName");
 const amount = document.getElementById("amount");
 const category = document.getElementById("category");
@@ -10,172 +13,290 @@ const total = document.getElementById("total");
 const filterCategory = document.getElementById("filterCategory");
 const searchInput = document.getElementById("searchInput");
 
+const monthlyTotal = document.getElementById("monthlyTotal");
+const transactionCount = document.getElementById("transactionCount");
+
+// Generate unique ID
+function generateId() {
+    return Date.now().toString() +
+        Math.random().toString(36).substring(2, 9);
+}
+
+// Save expenses in Local Storage
+function saveExpenses() {
+    localStorage.setItem("expenses", JSON.stringify(expenses));
+}
+
+// Update Dashboard Cards
+function updateDashboard() {
+
+    // Calculate total expenses
+    totalAmount = expenses.reduce(
+        (sum, expense) => sum + Number(expense.amount), 0
+    );
+
+    total.textContent = totalAmount.toFixed(2);
+
+    // Calculate current month expenses
+    const now = new Date();
+
+    const currentMonth = now.getMonth();
+    const currentYear = now.getFullYear();
+
+    const monthExpenses = expenses.filter(expense => {
+
+        if (!expense.date) return false;
+
+        const expenseDate = new Date(expense.date);
+
+        return (
+            expenseDate.getMonth() === currentMonth &&
+            expenseDate.getFullYear() === currentYear
+        );
+    });
+
+    const monthAmount = monthExpenses.reduce(
+        (sum, expense) => sum + Number(expense.amount), 0
+    );
+
+    monthlyTotal.textContent = "₹" + monthAmount.toFixed(2);
+
+    // Calculate number of transactions
+    transactionCount.textContent = expenses.length;
+}
+
 // Create Expense Item
-function createExpenseItem(name, amt, cat) {
+function createExpenseItem(expense) {
+
     const li = document.createElement("li");
-    li.setAttribute("data-name", name.toLowerCase());
 
-    // Store category for filtering
-    li.setAttribute("data-category", cat);
-li.innerHTML = `
-    <div class="expense-info">
-        <strong>${name}</strong>
-        <small>${cat}</small>
-    </div>
+    li.setAttribute("data-id", expense.id);
+    li.setAttribute("data-name", expense.name.toLowerCase());
+    li.setAttribute("data-category", expense.category);
 
-    <div class="expense-actions">
-        <span class="amount">₹${amt}</span>
-        <button class="edit-btn">✏️</button>
-        <button class="delete-btn">🗑️</button>
-    </div>
-`;
+    const info = document.createElement("div");
+    info.className = "expense-info";
 
-    const deleteBtn = li.querySelector(".delete-btn");
-    const editBtn = li.querySelector(".edit-btn");
+    const name = document.createElement("strong");
+    name.textContent = expense.name;
+
+    const cat = document.createElement("small");
+    cat.textContent = expense.category;
+
+    info.appendChild(name);
+    info.appendChild(cat);
+
+    const actions = document.createElement("div");
+    actions.className = "expense-actions";
+
+    const price = document.createElement("span");
+    price.className = "amount";
+    price.textContent = "₹" + Number(expense.amount).toFixed(2);
+
+    const editBtn = document.createElement("button");
+    editBtn.className = "edit-btn";
+    editBtn.type = "button";
+    editBtn.textContent = "✏️";
+    editBtn.title = "Edit expense";
+
+    const deleteBtn = document.createElement("button");
+    deleteBtn.className = "delete-btn";
+    deleteBtn.type = "button";
+    deleteBtn.textContent = "🗑️";
+    deleteBtn.title = "Delete expense";
+
+    actions.appendChild(price);
+    actions.appendChild(editBtn);
+    actions.appendChild(deleteBtn);
+
+    li.appendChild(info);
+    li.appendChild(actions);
+
+    // Edit Expense
     editBtn.addEventListener("click", () => {
 
-    expenseName.value = name;
-    amount.value = amt;
-    category.value = cat;
+        expenseName.value = expense.name;
+        amount.value = expense.amount;
+        category.value = expense.category;
 
-    totalAmount -= amt;
-    total.textContent = totalAmount;
+        editingId = expense.id;
 
-    expenses = expenses.filter(
-        expense =>
-            !(
-                expense.name === name &&
-                expense.amount === amt &&
-                expense.category === cat
-            )
-    );
+        addBtn.textContent = "Update Expense";
 
-    localStorage.setItem(
-        "expenses",
-        JSON.stringify(expenses)
-    );
+        expenseName.focus();
+    });
 
-    li.remove();
-});
-
+    // Delete Expense
     deleteBtn.addEventListener("click", () => {
-        totalAmount -= amt;
-        total.textContent = totalAmount;
 
         expenses = expenses.filter(
-            expense =>
-                !(
-                    expense.name === name &&
-                    expense.amount === amt &&
-                    expense.category === cat
-                )
+            item => item.id !== expense.id
         );
 
-        localStorage.setItem(
-            "expenses",
-            JSON.stringify(expenses)
-        );
+        if (editingId === expense.id) {
+            resetForm();
+        }
 
-        li.remove();
+        saveExpenses();
+        renderExpenses();
     });
 
     expenseList.appendChild(li);
 }
 
-// Add Expense
-addBtn.addEventListener("click", () => {
-    const name = expenseName.value.trim();
-    const amt = Number(amount.value);
-    const cat = category.value;
-
-    if (name === "" || amt <= 0 || cat === "") {
-        alert("Please fill all fields");
-        return;
-    }
-
-    createExpenseItem(name, amt, cat);
-
-    expenses.push({
-        name: name,
-        amount: amt,
-        category: cat
-    });
-
-    localStorage.setItem(
-        "expenses",
-        JSON.stringify(expenses)
-    );
-
-    totalAmount += amt;
-    total.textContent = totalAmount;
+// Reset Form
+function resetForm() {
 
     expenseName.value = "";
     amount.value = "";
     category.value = "";
+
+    editingId = null;
+
+    addBtn.textContent = "Add Expense";
+}
+
+// Render All Expenses
+function renderExpenses() {
+
+    expenseList.innerHTML = "";
+
+    expenses.forEach(expense => {
+        createExpenseItem(expense);
+    });
+
+    updateDashboard();
+    filterExpenses();
+}
+
+// Add or Update Expense
+addBtn.addEventListener("click", (event) => {
+
+    event.preventDefault();
+
+    const name = expenseName.value.trim();
+    const amt = Number(amount.value);
+    const cat = category.value;
+
+    // Validation
+    if (name === "" || !Number.isFinite(amt) || amt <= 0 || cat === "") {
+        alert("Please enter a valid name, amount and category.");
+        return;
+    }
+
+    if (editingId !== null) {
+
+        // Update Existing Expense
+        expenses = expenses.map(expense => {
+
+            if (expense.id === editingId) {
+                return {
+                    ...expense,
+                    name: name,
+                    amount: amt,
+                    category: cat
+                };
+            }
+
+            return expense;
+        });
+
+    } else {
+
+        // Add New Expense
+        const newExpense = {
+            id: generateId(),
+            name: name,
+            amount: amt,
+            category: cat,
+            date: new Date().toISOString()
+        };
+
+        expenses.push(newExpense);
+    }
+
+    saveExpenses();
+
+    resetForm();
+
+    renderExpenses();
 });
 
 // Load Expenses After Refresh
-window.addEventListener("DOMContentLoaded", () => {
-    const savedExpenses =
-        JSON.parse(localStorage.getItem("expenses")) || [];
+function loadExpenses() {
 
-    expenses = savedExpenses;
+    try {
+        const savedExpenses =
+            JSON.parse(localStorage.getItem("expenses")) || [];
 
-    savedExpenses.forEach(expense => {
-        createExpenseItem(
-            expense.name,
-            expense.amount,
-            expense.category
-        );
+        expenses = Array.isArray(savedExpenses)
+            ? savedExpenses
+                .filter(expense => expense && typeof expense === "object")
+                .map(expense => ({
+                    ...expense,
+                    id: expense.id || generateId(),
+                    amount: Number(expense.amount)
+                }))
+                .filter(expense =>
+                    expense.name &&
+                    Number.isFinite(expense.amount)
+                )
+            : [];
 
-        totalAmount += expense.amount;
-    });
+        saveExpenses();
 
-    total.textContent = totalAmount;
-});
+    } catch (error) {
 
-// Filter Expenses
-filterCategory.addEventListener("change", () => {
-    const selected = filterCategory.value;
+        console.error("Unable to load expenses:", error);
+
+        expenses = [];
+    }
+
+    renderExpenses();
+}
+
+// Search and Category Filter
+function filterExpenses() {
+
+    const selectedCategory = filterCategory.value;
+    const searchText = searchInput.value.toLowerCase().trim();
 
     const items = expenseList.querySelectorAll("li");
 
     items.forEach(item => {
-        const itemCategory =
-            item.getAttribute("data-category");
 
-        if (
-            selected === "All" ||
-            itemCategory === selected
-        ) {
-            item.style.display = "list-item";
-        } else {
-            item.style.display = "none";
+        const itemCategory = item.getAttribute("data-category");
+        const itemName = item.getAttribute("data-name");
+
+        const matchesCategory =
+            selectedCategory === "All" ||
+            itemCategory === selectedCategory;
+
+        const matchesSearch =
+            itemName.includes(searchText);
+
+        item.style.display =
+            matchesCategory && matchesSearch
+                ? "list-item"
+                : "none";
+    });
+}
+
+// Filter Event Listeners
+filterCategory.addEventListener("change", filterExpenses);
+searchInput.addEventListener("input", filterExpenses);
+
+// Enter Key Support
+[expenseName, amount, category].forEach(element => {
+
+    element.addEventListener("keydown", (event) => {
+
+        if (event.key === "Enter") {
+            event.preventDefault();
+            addBtn.click();
         }
     });
 });
-searchInput.addEventListener("keyup", () => {
 
-    const searchText =
-        searchInput.value.toLowerCase();
-
-    const items =
-        expenseList.querySelectorAll("li");
-
-    items.forEach(item => {
-
-        const expenseName =
-            item.getAttribute("data-name");
-
-        if (expenseName.includes(searchText)) {
-            item.style.display = "list-item";
-        } else {
-            item.style.display = "none";
-        }
-    });
-});
-document.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") {
-        addBtn.click();
-    }
-});
+// Initialize Application
+loadExpenses();
