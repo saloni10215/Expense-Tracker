@@ -2,6 +2,7 @@
 let expenses = [];
 let totalAmount = 0;
 let editingId = null;
+let expenseChart = null;
 
 // Get HTML elements
 const expenseName = document.getElementById("expenseName");
@@ -22,36 +23,31 @@ function generateId() {
         Math.random().toString(36).substring(2, 9);
 }
 
-// Save expenses in Local Storage
+// Save expenses
 function saveExpenses() {
     localStorage.setItem("expenses", JSON.stringify(expenses));
 }
 
-// Update Dashboard Cards
+// Update dashboard cards
 function updateDashboard() {
 
-    // Calculate total expenses
     totalAmount = expenses.reduce(
         (sum, expense) => sum + Number(expense.amount), 0
     );
 
     total.textContent = totalAmount.toFixed(2);
 
-    // Calculate current month expenses
     const now = new Date();
-
-    const currentMonth = now.getMonth();
-    const currentYear = now.getFullYear();
 
     const monthExpenses = expenses.filter(expense => {
 
         if (!expense.date) return false;
 
-        const expenseDate = new Date(expense.date);
+        const date = new Date(expense.date);
 
         return (
-            expenseDate.getMonth() === currentMonth &&
-            expenseDate.getFullYear() === currentYear
+            date.getMonth() === now.getMonth() &&
+            date.getFullYear() === now.getFullYear()
         );
     });
 
@@ -61,8 +57,85 @@ function updateDashboard() {
 
     monthlyTotal.textContent = "₹" + monthAmount.toFixed(2);
 
-    // Calculate number of transactions
     transactionCount.textContent = expenses.length;
+}
+
+// Update Expense Chart
+function updateChart() {
+
+    const chartCanvas = document.getElementById("expenseChart");
+
+    if (!chartCanvas || typeof Chart === "undefined") {
+        console.error("Chart.js is not loaded.");
+        return;
+    }
+
+    const categories = ["Food", "Travel", "Shopping"];
+
+    const categoryAmounts = categories.map(cat => {
+
+        return expenses
+            .filter(expense => expense.category === cat)
+            .reduce(
+                (sum, expense) => sum + Number(expense.amount), 0
+            );
+    });
+
+    if (expenseChart) {
+        expenseChart.destroy();
+    }
+
+    expenseChart = new Chart(chartCanvas, {
+
+        type: "doughnut",
+
+        data: {
+            labels: categories,
+
+            datasets: [{
+                data: categoryAmounts,
+
+                backgroundColor: [
+                    "#3b82f6",
+                    "#22c55e",
+                    "#f59e0b"
+                ],
+
+                borderColor: "#111c2e",
+                borderWidth: 5,
+
+                hoverOffset: 10
+            }]
+        },
+
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+
+            cutout: "65%",
+
+            plugins: {
+                legend: {
+                    display: true,
+                    position: "bottom",
+
+                    labels: {
+                        color: "#cbd5e1",
+                        padding: 20
+                    }
+                },
+
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return context.label + ": ₹" +
+                                Number(context.raw).toFixed(2);
+                        }
+                    }
+                }
+            }
+        }
+    });
 }
 
 // Create Expense Item
@@ -156,7 +229,7 @@ function resetForm() {
     addBtn.textContent = "Add Expense";
 }
 
-// Render All Expenses
+// Render Expenses
 function renderExpenses() {
 
     expenseList.innerHTML = "";
@@ -166,6 +239,7 @@ function renderExpenses() {
     });
 
     updateDashboard();
+    updateChart();
     filterExpenses();
 }
 
@@ -178,18 +252,22 @@ addBtn.addEventListener("click", (event) => {
     const amt = Number(amount.value);
     const cat = category.value;
 
-    // Validation
-    if (name === "" || !Number.isFinite(amt) || amt <= 0 || cat === "") {
+    if (
+        name === "" ||
+        !Number.isFinite(amt) ||
+        amt <= 0 ||
+        cat === ""
+    ) {
         alert("Please enter a valid name, amount and category.");
         return;
     }
 
     if (editingId !== null) {
 
-        // Update Existing Expense
         expenses = expenses.map(expense => {
 
             if (expense.id === editingId) {
+
                 return {
                     ...expense,
                     name: name,
@@ -203,7 +281,6 @@ addBtn.addEventListener("click", (event) => {
 
     } else {
 
-        // Add New Expense
         const newExpense = {
             id: generateId(),
             name: name,
@@ -222,16 +299,20 @@ addBtn.addEventListener("click", (event) => {
     renderExpenses();
 });
 
-// Load Expenses After Refresh
+// Load Expenses
 function loadExpenses() {
 
     try {
+
         const savedExpenses =
             JSON.parse(localStorage.getItem("expenses")) || [];
 
         expenses = Array.isArray(savedExpenses)
+
             ? savedExpenses
-                .filter(expense => expense && typeof expense === "object")
+                .filter(expense =>
+                    expense && typeof expense === "object"
+                )
                 .map(expense => ({
                     ...expense,
                     id: expense.id || generateId(),
@@ -241,6 +322,7 @@ function loadExpenses() {
                     expense.name &&
                     Number.isFinite(expense.amount)
                 )
+
             : [];
 
         saveExpenses();
@@ -282,7 +364,7 @@ function filterExpenses() {
     });
 }
 
-// Filter Event Listeners
+// Filter Events
 filterCategory.addEventListener("change", filterExpenses);
 searchInput.addEventListener("input", filterExpenses);
 

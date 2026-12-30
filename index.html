@@ -3,8 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Expense Tracker Dashboard</title>
+    <title>ExpenseFlow Dashboard</title>
+
     <link rel="stylesheet" href="style.css" />
+
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
@@ -22,7 +24,7 @@
         <nav>
           <a href="#" class="nav-link active">▦ Dashboard</a>
           <a href="#expenses" class="nav-link">↔ Transactions</a>
-          <a href="#summary-cards" class="nav-link">▥ Analytics</a>
+          <a href="#analytics" class="nav-link">▥ Analytics</a>
         </nav>
 
         <div class="sidebar-bottom">
@@ -47,7 +49,7 @@
         </header>
 
         <!-- Summary Cards -->
-        <section class="summary-cards" id="summary-cards">
+        <section class="summary-cards">
           <div class="summary card-primary">
             <p>Total Spent</p>
             <h2>₹<span id="total">0</span></h2>
@@ -57,7 +59,7 @@
           <div class="summary">
             <p>This Month</p>
             <h2 id="monthlyTotal">₹0</h2>
-            <small>Monthly overview</small>
+            <small>Monthly expenses</small>
           </div>
 
           <div class="summary">
@@ -93,6 +95,7 @@
 
             <div class="form-group">
               <label for="category">Category</label>
+
               <select id="category">
                 <option value="">Select Category</option>
                 <option value="Food">Food</option>
@@ -103,6 +106,26 @@
 
             <button type="button" id="addBtn">+ Add Expense</button>
           </form>
+        </section>
+
+        <!-- Expense Analytics -->
+        <section class="panel analytics" id="analytics">
+          <div class="section-heading">
+            <div>
+              <h2>Expense Analytics</h2>
+              <p>Category-wise spending overview</p>
+            </div>
+          </div>
+
+          <div class="chart-container">
+            <canvas id="expenseChart"></canvas>
+          </div>
+
+          <div class="chart-legend">
+            <span>● Food</span>
+            <span>● Travel</span>
+            <span>● Shopping</span>
+          </div>
         </section>
 
         <!-- Transactions -->
@@ -136,6 +159,10 @@
       </main>
     </div>
 
+    <!-- Chart.js Library -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- Main JavaScript -->
     <script src="script.js"></script>
   </body>
 </html>
